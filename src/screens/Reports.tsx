@@ -48,9 +48,9 @@ export const REPORTS: ReportDef[] = [
     columns: ['Endpoint ID', 'Host Name', 'IP Address', 'Deployment ID', 'Configuration Type', 'Deployment Date', 'Installation Status', 'Retry Status', 'Download Status', 'Task Type', 'Reason'],
   },
   {
-    id: 'os-upgrade-deployments', name: 'OS Upgrade Deployments', type: 'Tabular', module: 'Deployment',
+    id: 'os-upgrade-deployments', name: 'OS Upgrade Deployments', type: 'Tabular', module: 'Patch',
     description: 'Every OS Upgrade deployment with its schedule and outcome.',
-    base: 'Deployment Category = OS Upgrade',
+    base: 'Patch Category = OS Upgrade · Sub-section: Deployment',
     columns: ['Deployment ID', 'Name', 'OS Upgrade', 'Status', 'Deployment Policy', 'Install After', 'Expiry Date', 'Remote Offices', 'Endpoints', 'Created By', 'Created On'],
   },
 ];
