@@ -34,10 +34,11 @@ const PATCH_ITEMS: FlyItem[] = [
   { icon: <Settings size={16} />, label: 'Automatic Patch Deployment' },
 ];
 
-function NavItem({ icon, active, title }: { icon: ReactNode; active?: boolean; title: string }) {
+function NavItem({ icon, active, title, onClick }: { icon: ReactNode; active?: boolean; title: string; onClick?: () => void }) {
   return (
     <button
       title={title}
+      onClick={onClick}
       className={`relative flex h-[40px] w-full items-center justify-center transition-colors ${
         active ? 'bg-[#3D8BD0]' : 'bg-transparent hover:bg-[#e9ebef]'
       }`}
@@ -92,6 +93,7 @@ export function Shell({ children, page, onNavigate, admin = false }: {
   admin?: boolean;
 }) {
   const inDashboard = page === 'dashboard';
+  const inReports = page === 'reports';
 
   return (
     <div className="flex h-full bg-white">
@@ -105,11 +107,11 @@ export function Shell({ children, page, onNavigate, admin = false }: {
         <NavItem icon={<IconCMDB size={20} />} title="CMDB" />
         <NavItem icon={<IconVulnerability size={20} />} title="Vulnerability" />
         <NavItem icon={<IconBom size={20} />} title="BOM" />
-        <FlyoutNavItem icon={<IconPatch size={20} />} title="Patch" items={PATCH_ITEMS} page={page} active={!inDashboard} onNavigate={onNavigate} />
+        <FlyoutNavItem icon={<IconPatch size={20} />} title="Patch" items={PATCH_ITEMS} page={page} active={!inDashboard && !inReports} onNavigate={onNavigate} />
         <NavItem icon={<IconPackage size={20} />} title="Package" />
         <NavItem icon={<IconProject size={20} />} title="Project" />
         <NavItem icon={<IconKnowledge size={20} />} title="Knowledge" />
-        <NavItem icon={<IconReport size={20} />} title="Report" />
+        <NavItem icon={<IconReport size={20} />} title="Report" active={inReports} onClick={() => onNavigate?.('reports')} />
         <NavItem icon={<IconMyApproval size={20} />} title="My Approval" />
         <NavItem icon={<IconTask size={20} />} title="Task" />
         <NavItem icon={<IconMyTeam size={20} />} title="My Team" />

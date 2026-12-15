@@ -7,19 +7,23 @@ import { RefreshCw, Info, Menu } from 'lucide-react';
 
 /* A tile drills through when given onClick: the NUMBER is the control, because
  * that is what the reader is pointing at when they want the list behind it. */
-export const KpiTile = ({ value, label, onClick, drillTo }: {
+export const KpiTile = ({ value, label, onClick, drillTo, info, color }: {
   value: number | string; label: string; onClick?: () => void; drillTo?: string;
+  /** What the KPI counts, shown on its ⓘ. */
+  info?: string;
+  color?: string;
 }) => (
   <div className="relative rounded-lg border border-line bg-white px-4 pb-4 pt-3">
     <div className="absolute right-2 top-2 flex items-center gap-1">
       <button title="Refresh" className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><RefreshCw size={12} /></button>
-      <button title={drillTo ? `Opens ${drillTo}` : 'About this metric'} className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><Info size={12} /></button>
+      <button title={info ?? (drillTo ? `Opens ${drillTo}` : 'About this metric')} className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><Info size={12} /></button>
     </div>
     {onClick ? (
       <button
         onClick={onClick}
         title={drillTo ? `Open ${drillTo}` : undefined}
         className="block text-[30px] font-semibold leading-none tabular-nums text-ink hover:text-link hover:underline"
+        style={color ? { color } : undefined}
       >
         {value}
       </button>
@@ -30,8 +34,10 @@ export const KpiTile = ({ value, label, onClick, drillTo }: {
   </div>
 );
 
-export const Widget = ({ title, control, children, className = '', center = false }: {
+export const Widget = ({ title, control, children, className = '', center = false, info }: {
   title: string; control?: ReactNode; children: ReactNode; className?: string;
+  /** What the widget shows and how it is built, on its ⓘ. */
+  info?: string;
   /** A pie or donut centres in the card; rows of bars fill from the top. */
   center?: boolean;
 }) => (
@@ -42,7 +48,7 @@ export const Widget = ({ title, control, children, className = '', center = fals
       <div className={`flex flex-col items-end gap-1 ${control ? '' : 'ml-auto'}`}>
         <div className="flex items-center gap-1">
           <button title="Refresh" className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><RefreshCw size={12} /></button>
-          <button title="About this widget" className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><Info size={12} /></button>
+          <button title={info ?? 'About this widget'} className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><Info size={12} /></button>
         </div>
         <button title="Widget menu" className="flex size-6 items-center justify-center rounded text-label hover:bg-strip"><Menu size={13} /></button>
       </div>
@@ -58,10 +64,16 @@ export interface Slice { label: string; value: number; color: string; }
 /* A pie, labelled the way this product labels one: a leader line from each
  * arc out to "Label: n (p%)", and the full category legend underneath — so a
  * slice too thin to label still has a name. */
-export function Pie({ slices, size = 200 }: { slices: Slice[]; size?: number }) {
+export function Pie({ slices, size = 200, onSlice, width = 640 }: {
+  slices: Slice[]; size?: number;
+  /** The drawing's width: wider leaves room for long leader-line labels. */
+  width?: number;
+  /** A slice opens its records, as a ServiceOps pie does. */
+  onSlice?: (label: string) => void;
+}) {
   const total = slices.reduce((s, x) => s + x.value, 0);
   const drawn = slices.filter((s) => s.value > 0);
-  const W = 640, H = size + 60;
+  const W = width, H = size + 60;
   const cx = W / 2, cy = H / 2, r = size / 2;
 
   if (!total) {
@@ -85,7 +97,15 @@ export function Pie({ slices, size = 200 }: { slices: Slice[]; size?: number }) 
   return (
     <div className="w-full">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Distribution">
-        {arcs.map((a) => <path key={a.label} d={a.d} fill={a.color} stroke="#fff" strokeWidth={2}><title>{`${a.label}: ${a.value}`}</title></path>)}
+        {arcs.map((a) => (
+          <path
+            key={a.label} d={a.d} fill={a.color} stroke="#fff" strokeWidth={2}
+            onClick={onSlice ? () => onSlice(a.label) : undefined}
+            className={onSlice ? 'cursor-pointer transition-opacity hover:opacity-85' : undefined}
+          >
+            <title>{`${a.label}: ${a.value} (${a.pct}%)`}</title>
+          </path>
+        ))}
         {arcs.map((a) => {
           const right = Math.cos(a.mid) >= 0;
           const x1 = cx + (r + 2) * Math.cos(a.mid), y1 = cy + (r + 2) * Math.sin(a.mid);
