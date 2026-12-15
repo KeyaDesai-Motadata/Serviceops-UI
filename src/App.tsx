@@ -10,6 +10,8 @@ import { DeploymentCreate } from './screens/DeploymentCreate';
 import { DeploymentDetail } from './screens/DeploymentDetail';
 import { AdminLayout } from './admin/AdminLayout';
 import { AdminOsUpgrade } from './admin/AdminOsUpgrade';
+import { DrillList, type Drill, type DrillSource } from './screens/DrillList';
+import { ReportsList, ReportView } from './screens/Reports';
 
 /* Routing, the way the product works: the sidebar's Patch flyout opens one of
  * three LISTINGS, and a record is reached by clicking a row. There is no screen
@@ -25,6 +27,9 @@ import { AdminOsUpgrade } from './admin/AdminOsUpgrade';
  *                              an OS Upgrade run — the records' Deploy OS Upgrade)
  *   #/deployments/PDR-2041     one run
  *   #/admin/os-upgrade         Admin › Patch Management › OS Upgrade
+ *   #/dashboard/view?src=…     the list behind a dashboard KPI / widget click
+ *   #/reports?module=Patch     Reports, one tab per module
+ *   #/reports/<report-id>      one report's preview
  */
 
 /* A dashboard widget drills into a listing WITH a filter already applied, so the
@@ -32,6 +37,9 @@ import { AdminOsUpgrade } from './admin/AdminOsUpgrade';
  * or send to whoever has to fix it, not a screen they arrive at and re-filter. */
 type Route =
   | { page: 'dashboard' }
+  | { page: 'drill'; drill: Drill }
+  | { page: 'reports'; module?: string }
+  | { page: 'report'; id: string }
   | { page: 'patches'; tab: PatchTab }
   | { page: 'upgrade'; id: string; tab?: string; bucket?: string; q?: string }
   | { page: 'endpoints'; os?: string }
@@ -45,7 +53,14 @@ function parse(hash: string): Route {
   const [path, qs] = hash.replace(/^#\/?/, '').split('?');
   const p = new URLSearchParams(qs ?? '');
   const [a, b] = path.split('/').filter(Boolean);
+  if (a === 'dashboard' && b === 'view' && p.get('src')) {
+    return { page: 'drill', drill: {
+      source: p.get('src') as DrillSource, widget: p.get('widget') ?? '',
+      label: p.get('label') ?? undefined, f: p.get('f') ?? undefined,
+    } };
+  }
   if (a === 'dashboard') return { page: 'dashboard' };
+  if (a === 'reports') return b ? { page: 'report', id: b } : { page: 'reports', module: p.get('module') ?? undefined };
   /* Only one admin screen exists, so every admin address lands on it. */
   if (a === 'admin') return { page: 'admin', module: 'os-upgrade' };
   if (a === 'endpoints') return b ? { page: 'endpoint', id: b } : { page: 'endpoints', os: p.get('os') ?? undefined };
@@ -74,6 +89,9 @@ const query = (pairs: Record<string, string | undefined>) => {
 const format = (r: Route): string => {
   switch (r.page) {
     case 'dashboard': return '#/dashboard';
+    case 'drill': return `#/dashboard/view${query({ src: r.drill.source, widget: r.drill.widget, label: r.drill.label, f: r.drill.f })}`;
+    case 'reports': return `#/reports${query({ module: r.module })}`;
+    case 'report': return `#/reports/${r.id}`;
     case 'admin': return `#/admin/${r.module}`;
     case 'endpoints': return `#/endpoints${query({ os: r.os })}`;
     case 'endpoint': return `#/endpoints/${r.id}`;
@@ -89,7 +107,8 @@ const format = (r: Route): string => {
  * OS Upgrades are separate entries now, so the two patch tabs resolve to
  * different values — collapsing them would leave the marker on the wrong row. */
 const moduleOf = (r: Route) =>
-  r.page === 'dashboard' ? 'dashboard'
+  r.page === 'dashboard' || r.page === 'drill' ? 'dashboard'
+  : r.page === 'reports' || r.page === 'report' ? 'reports'
   : r.page === 'admin' ? 'admin'
   : r.page === 'endpoints' || r.page === 'endpoint' ? 'endpoints'
   : r.page.startsWith('deployment') ? 'deployments'
@@ -118,6 +137,7 @@ export function App() {
 
   const navigate = (page: string) =>
     go(page === 'dashboard' ? { page: 'dashboard' }
+      : page === 'reports' ? { page: 'reports' }
       : page === 'admin' ? { page: 'admin', module: 'os-upgrade' }
       : page === 'endpoints' ? { page: 'endpoints' }
       : page === 'deployments' ? { page: 'deployments' }
@@ -132,19 +152,18 @@ export function App() {
         </AdminLayout>
       )}
 
-      {route.page === 'dashboard' && (
-        <Dashboard
-          onOpenDeployments={(active) => go({ page: 'deployments', filter: active ? 'active' : undefined })}
-          onOpenEndpoints={(os) => go({ page: 'endpoints', os })}
-          onOpenCompatibility={(id, filter) => go(
-            !filter ? { page: 'upgrade', id, tab: 'endpoint' }
-              : filter === 'Compatible' || filter === 'Incompatible'
-              ? { page: 'upgrade', id, tab: 'endpoint', bucket: filter }
-              // Anything else is a prerequisite name, which narrows the
-              // Incompatible bucket rather than replacing it.
-              : { page: 'upgrade', id, tab: 'endpoint', bucket: 'Incompatible', q: filter },
-          )}
-        />
+      {route.page === 'dashboard' && <Dashboard onDrill={(drill) => go({ page: 'drill', drill })} />}
+
+      {route.page === 'drill' && (
+        <DrillList key={format(route)} drill={route.drill} onBack={() => go({ page: 'dashboard' })} />
+      )}
+
+      {route.page === 'reports' && (
+        <ReportsList key={route.module ?? ''} initialModule={route.module} onOpen={(id) => go({ page: 'report', id })} />
+      )}
+
+      {route.page === 'report' && (
+        <ReportView key={route.id} id={route.id} onBack={() => go({ page: 'reports' })} />
       )}
 
       {route.page === 'patches' && (
